@@ -259,7 +259,7 @@ class PottleHomeCard extends HTMLElement {
   _watched() {
     const c = this._c; const ids = new Set([c.weather, c.house_mode, c.sun || 'sun.sun', c.camera]);
     arr(c.people).forEach((x) => ids.add(x));
-    for (const r of [...arr(c.alerts), ...arr(c.now), ...arr(c.checks)]) ids.add(r.entity);
+    for (const r of [...arr(c.alerts), ...arr(c.now), ...arr(c.checks), ...arr(c.camera_side)]) ids.add(r.entity);
     for (const r of arr(c.rooms)) [r.light, r.fan, ...arr(r.entities)].forEach((x) => ids.add(x));
     if (c.climate) { ids.add(c.climate.entity); ids.add(c.climate.next_change); arr(c.climate.rooms).forEach((r) => ids.add(r.entity)); }
     if (c.doorbell) { arr(c.doorbell.triggers).forEach((x) => ids.add(x)); ids.add(c.doorbell.light); }
@@ -354,6 +354,14 @@ class PottleHomeCard extends HTMLElement {
     if (now && img.dataset.base === pic) return;
     img.dataset.base = pic;
     img.src = pic + (pic.includes('?') ? '&' : '?') + 't=' + Date.now();
+  }
+
+  _ago(id) {
+    const t = Date.parse(this._s(id)?.last_changed); if (isNaN(t)) return '';
+    const m = Math.round((Date.now() - t) / 60000);
+    if (m < 1) return 'just now'; if (m < 60) return m + ' min ago';
+    const h = Math.round(m / 60); if (h < 24) return h + (h === 1 ? ' hour ago' : ' hours ago');
+    return new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
   }
 
   _greeting() {
@@ -475,7 +483,13 @@ class PottleHomeCard extends HTMLElement {
     const sw = full ? `<div class="seg" role="group" aria-label="Stream"><button data-a="stream" data-v="light" class="${this._stream === 'light' ? 'on' : ''}">Light · any network</button>
       <button data-a="stream" data-v="full" class="${this._stream === 'full' ? 'on' : ''}">Full · home Wi‑Fi</button></div>` : '';
     const note = this._c.camera_card ? '' : '<p class="muted">Add <code>camera_card</code> to the card config to show live video here.</p>';
-    return `<div class="page"><div class="h2">${esc(this._c.camera_name || 'Camera')}</div>${sw}<div class="cam-slot" data-slot="tab"></div>${note}</div>`;
+    const db = this._c.doorbell;
+    const light = db?.light ? `<div class="li"><button class="li-main" data-a="more" data-e="${esc(db.light)}"><ha-icon icon="mdi:outdoor-lamp"></ha-icon><span><span class="t">${esc(this._name(db.light))}</span><span class="d">${esc(this._fmt(db.light))}</span></span></button>
+      <button class="switch ${this._isOn(db.light) ? 'on' : ''}" data-a="toggle" data-e="${esc(db.light)}" role="switch" aria-checked="${this._isOn(db.light)}" aria-label="${esc(this._name(db.light))}"><span></span></button></div>` : '';
+    const rows = arr(this._c.camera_side).filter((r) => this._s(r.entity)).map((r) => `<button class="li li-main side-row" data-a="more" data-e="${esc(r.entity)}"><ha-icon icon="${esc(r.icon || 'mdi:information-outline')}"></ha-icon>
+      <span><span class="t">${esc(r.name || this._name(r.entity))}</span><span class="d">${esc(this._tpl(r.text || '{state}', r.entity))} · ${esc(this._ago(r.entity))}</span></span></button>`).join('');
+    const side = sw || light || rows ? `<div class="cam-side">${sw}${light || rows ? `<div class="list">${light}${rows}</div>` : ''}</div>` : '';
+    return `<div class="page"><div class="h2">${esc(this._c.camera_name || 'Camera')}</div><div class="cam-page"><div class="cam-main"><div class="cam-slot" data-slot="tab"></div>${note}</div>${side}</div></div>`;
   }
 
   _climateTab() {
@@ -594,6 +608,13 @@ ha-icon{--mdc-icon-size:20px;flex:0 0 auto}
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;text-align:center;font-size:14px}
 .seg button.on{background:var(--blue);border-color:var(--blue);color:#fff}.seg.small button{min-height:38px;font-size:13px}
 .cam-slot{border-radius:16px;overflow:hidden;min-height:120px}
+.cam-page{display:flex;flex-direction:column;gap:14px}.cam-side{display:flex;flex-direction:column;gap:12px;min-width:0}.cam-main{min-width:0}
+.side-row{padding-right:12px}
+@container (min-width:700px){
+  .cam-page{display:grid;grid-template-columns:minmax(0,auto) minmax(260px,1fr);align-items:start;gap:16px}
+  .cam-main{width:min(62cqw,calc(100vh - 260px));min-width:320px}
+  .cam-side .seg{flex-direction:column}
+}
 .setpoint{display:flex;align-items:center;justify-content:center;gap:28px;padding:18px 0}.num{font-size:64px;font-weight:300;text-align:center;line-height:1}
 .round{width:56px;height:56px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:28px;text-align:center}
 .temps{display:flex;flex-direction:column;gap:6px}

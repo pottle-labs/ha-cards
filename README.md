@@ -11,7 +11,7 @@ A phone-first home dashboard in one card, made for a **panel** view:
 - **Away:** when your phone isn't on a home Wi‑Fi network, Home shows people first and a "Checked for you" list. The camera stays a snapshot until you tap *Watch live*.
 - **House mode** badge at the top right opens a picker that describes what each mode does. Nothing runs until you tap *Switch to …*.
 - **Rooms:** light and fan buttons per room. Tap a room for brightness, fan speeds and *Turn off everything*.
-- **Camera:** your own camera card (for example Advanced Camera Card), with an optional second card for the full-quality stream.
+- **Camera:** your own camera card (for example Advanced Camera Card), with an optional second card for the full-quality stream. On tablet and desktop the camera sits in a left column sized to fit the screen, with the stream switch, porch light and `camera_side` rows on the right.
 - **Climate:** setpoint, heat/cool/off, the next schedule change and room temperatures.
 - **Doorbell:** takes over the screen while a trigger (ring, person on the porch) is on. Includes porch light and *Dismiss*.
 - **Background:** red rock cliffs behind a house. The picture follows the weather entity (7 kinds) and the device's light or dark mode. It's one wide panorama, so phones show the middle and tablets show the whole cliff line.
@@ -51,6 +51,8 @@ camera: camera.front               # snapshot on Home
 camera_name: Front door
 camera_card: {type: custom:advanced-camera-card, ...}        # live view on the Camera tab
 camera_card_full: {type: custom:advanced-camera-card, ...}   # optional second stream
+camera_side:                       # optional rows beside the camera on tablet/desktop (below it on phones)
+  - {entity: binary_sensor.ring, name: Doorbell button, icon: mdi:doorbell, text: Last pressed}
 doorbell: {triggers: [binary_sensor.ring], light: light.porch, title: Someone is at the door}
 rooms:
   - {name: Kitchen, icon: mdi:countertop, light: light.kitchen, fan: fan.kitchen, entities: [light.island], hide_from_home: false}
