@@ -39,13 +39,13 @@ alerts:                            # red first, then amber
   - entity: binary_sensor.sink_leak
     state: "on"
     level: red                     # red | amber
-    title: Water at the sink       # {state} {raw} {name} {attr:x} work in title/detail
+    title: Water at the sink       # {state} {state:lower} {raw} {name} {attr:x} work in title/detail
     detail: Leak detector is wet
     icon: mdi:water-alert
     action: {label: Close, service: cover.close_cover}   # optional; data defaults to the alert's entity
 now:                               # "Right now" chips: shown while their rule matches
   - {entity: sensor.washer_state, not_state: [standby], name: Washer, icon: mdi:washing-machine}
-checks:                            # shown on Home while away
+checks:                            # while away: only abnormal ones get a row, normal ones fold into "All clear · N things checked"
   - {entity: cover.garage, ok: {state: closed}, ok_text: Garage closed, bad_text: Garage is {state}}
 camera: camera.front               # snapshot on Home
 camera_name: Front door
@@ -70,8 +70,10 @@ climate:
 - `above` / `below` compare numbers.
 - `attribute` compares an attribute instead of the state.
 - `for` is minutes since the last change.
-- `when` is `dark`, `day`, `away` (nobody home) or `home`.
+- `when` is `dark`, `day`, `away` (nobody home) or `home`. On a check, `when` decides whether the check applies at all.
 - A rule with no state test matches while the entity is "on" (not off, closed, idle, standby, unavailable).
+
+Anything that is currently an alert is left out of the `now` chips and the checks, so it shows once. Checks for entities that don't exist are skipped.
 
 *Got it* hides an alert until its entity changes again. It's remembered per device.
 

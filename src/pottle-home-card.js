@@ -197,17 +197,21 @@ class PottleHomeCard extends HTMLElement {
     }
     if (!r.attribute && r.state == null && r.not_state == null && r.above == null && r.below == null && !this._isOn(r.entity)) return false;
     if (r.for) { const since = Date.parse(so.last_changed); if (Date.now() - since < Number(r.for) * 60000) return false; }
-    if (r.when === 'dark' && !this._sunDown()) return false;
-    if (r.when === 'day' && this._sunDown()) return false;
-    if (r.when === 'away' && !this._nobodyHome()) return false;
-    if (r.when === 'home' && this._nobodyHome()) return false;
+    return !r.when || this._whenOk(r.when);
+  }
+
+  _whenOk(w) {
+    if (w === 'dark') return this._sunDown();
+    if (w === 'day') return !this._sunDown();
+    if (w === 'away') return this._nobodyHome();
+    if (w === 'home') return !this._nobodyHome();
     return true;
   }
 
   _tpl(text, id) {
     const so = this._s(id);
     return String(text ?? '').replace(/\{(\w+)(?::(\w+))?\}/g, (m, k, a) => {
-      if (k === 'state') return so ? this._fmt(id) : '';
+      if (k === 'state') return so ? (a === 'lower' ? this._fmt(id).toLowerCase() : this._fmt(id)) : '';
       if (k === 'raw') return so ? so.state : '';
       if (k === 'name') return this._name(id);
       if (k === 'attr' && so) return so.attributes[a] ?? '';
@@ -409,7 +413,8 @@ class PottleHomeCard extends HTMLElement {
   }
 
   _nowHtml() {
-    const chips = arr(this._c.now).filter((n) => this._match({ ...n, ...(n.show || {}), entity: n.entity }));
+    const alerting = new Set(this._alerts().map((a) => a.entity));
+    const chips = arr(this._c.now).filter((n) => !alerting.has(n.entity) && this._match({ ...n, ...(n.show || {}), entity: n.entity }));
     if (!chips.length) return '';
     return `<section><div class="label">Right now</div><div class="row-scroll">${chips.map((n) => `<button class="chip" data-a="more" data-e="${esc(n.entity)}">
       <ha-icon icon="${esc(n.icon || 'mdi:information-outline')}"></ha-icon><span><span class="cn">${esc(n.name || this._name(n.entity))}</span><span class="cv">${esc(this._tpl(n.text || '{state}', n.entity))}</span></span></button>`).join('')}</div></section>`;
@@ -448,13 +453,17 @@ class PottleHomeCard extends HTMLElement {
     }).join('')}</div></section>`;
   }
 
+  /* Dark cockpit: only checks that are not normal get a row; normal ones collapse into one quiet line. */
   _checks() {
-    const cs = arr(this._c.checks); if (!cs.length) return '';
-    return `<section><div class="label">Checked for you</div><div class="list">${cs.map((c) => {
-      const ok = c.ok ? this._match({ ...c.ok, entity: c.entity }) : !this._isOn(c.entity);
-      return `<button class="li li-main check ${ok ? 'ok' : 'bad'}" data-a="more" data-e="${esc(c.entity)}"><ha-icon icon="${ok ? 'mdi:check-circle' : 'mdi:alert-circle'}"></ha-icon>
-        <span><span class="t">${esc(this._tpl(ok ? (c.ok_text || c.name) : (c.bad_text || c.name), c.entity))}</span></span></button>`;
-    }).join('')}</div></section>`;
+    const alerting = new Set(this._alerts().map((a) => a.entity));
+    const cs = arr(this._c.checks).filter((c) => this._s(c.entity) && !alerting.has(c.entity) && (!c.when || this._whenOk(c.when)));
+    if (!cs.length) return '';
+    const bad = cs.filter((c) => !(c.ok ? this._match({ ...c.ok, entity: c.entity }) : !this._isOn(c.entity)));
+    const okN = cs.length - bad.length;
+    const quiet = okN ? `<div class="all-clear"><ha-icon icon="mdi:check-circle"></ha-icon><span>${bad.length ? `${okN} other ${okN === 1 ? 'check' : 'checks'} normal` : `All clear · ${okN} ${okN === 1 ? 'thing' : 'things'} checked`}</span></div>` : '';
+    if (!bad.length) return quiet;
+    return `<section><div class="label">Needs a look</div><div class="list">${bad.map((c) => `<button class="li li-main check bad" data-a="more" data-e="${esc(c.entity)}"><ha-icon icon="mdi:alert-circle"></ha-icon>
+        <span><span class="t">${esc(this._tpl(c.bad_text || c.name, c.entity))}</span></span></button>`).join('')}</div>${quiet}</section>`;
   }
 
   _homeTab(away) {
@@ -593,6 +602,7 @@ ha-icon{--mdc-icon-size:20px;flex:0 0 auto}
 .li{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
 .li-main{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:44px}.li-main>span{display:flex;flex-direction:column;min-width:0}
 .t{font-size:15px;font-weight:600}.d{font-size:12.5px;color:var(--muted)}
+.all-clear{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13.5px;color:var(--muted)}.all-clear ha-icon{--mdc-icon-size:18px;color:var(--ok)}
 .check.ok ha-icon{color:var(--ok)}.check.bad ha-icon{color:var(--amber)}.check{padding-right:12px}
 .tbtn{width:48px;height:44px;border-radius:12px;display:grid;place-items:center;border:1px solid var(--line);background:var(--card2);color:var(--muted)}
 .tbtn.on{background:var(--blue-bg);border-color:var(--blue);color:var(--blue-fg)}
@@ -603,8 +613,9 @@ ha-icon{--mdc-icon-size:20px;flex:0 0 auto}
 .quick{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;min-height:64px;padding:8px 12px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
 .quick>span{flex:1;display:flex;flex-direction:column;min-width:0}.chev{color:var(--muted)}
 .person{flex:0 0 auto;display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 14px 6px 6px;border-radius:999px;border:1px solid var(--line);background:var(--chip)}
-.person img,.initial{width:40px;height:40px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:var(--card2);font-weight:700}
-.person.home img,.person.home .initial{box-shadow:0 0 0 2px var(--ok)}.person>span{display:flex;flex-direction:column}
+.person img,.person .initial{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:0 0 auto;background:var(--card2)}
+.person .initial{display:grid;place-items:center;font-weight:700;font-size:16px;line-height:1}
+.person.home img,.person.home .initial{box-shadow:0 0 0 2px var(--ok)}.person>span:not(.initial){display:flex;flex-direction:column;justify-content:center}
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;text-align:center;font-size:14px}
 .seg button.on{background:var(--blue);border-color:var(--blue);color:#fff}.seg.small button{min-height:38px;font-size:13px}
 .cam-slot{border-radius:16px;overflow:hidden;min-height:120px}

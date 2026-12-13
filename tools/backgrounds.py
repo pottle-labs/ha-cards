@@ -58,6 +58,11 @@ def skyline(rng, top, var, step=(50, 130), slope=(14, 34), drop=(10, 26)):
         x += rng.uniform(*slope); y = ny; pts.append((x, y))
     return pts, tops
 
+def mix(a, b, t):
+    """Blend two #rrggbb colors; t=0 gives a, t=1 gives b."""
+    ca = [int(a[i:i + 2], 16) for i in (1, 3, 5)]; cb = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return '#' + ''.join(f'{round(x + (y - x) * t):02x}' for x, y in zip(ca, cb))
+
 def poly(pts, fill, extra=''):
     d = 'M' + ' L'.join(f'{x:.0f} {y:.0f}' for x, y in pts) + f' L{W} {H} L0 {H}Z'
     return f'<path d="{d}" fill="{fill}"{extra}/>'
@@ -85,6 +90,13 @@ def scene(mode, kind):
     if kind == 'cloudy': p.append(clouds(rng, 26, '#e9edf1' if day else '#2a3142', .9, 20, 180))
     if kind in ('rain', 'snow'): p.append(clouds(rng, 28, '#c9d0d6' if day else '#262c3b', .95, 10, 160))
     if kind == 'storm': p.append(clouds(rng, 32, '#5a6170' if day else '#1d2030', .95, 0, 160))
+    # the middle of the picture (what a phone shows, x ~460-940) gets its own landmarks:
+    # a mountain behind, a tall red butte left of the house, a white sandstone dome right of it
+    mtn = mix(far, s2, .45)
+    p.append(f'<path d="M300 170 L420 150 L500 118 L560 104 L600 110 L655 88 L700 80 L742 92 L790 86 L850 104 L930 112 L1010 138 L1120 170 L1120 {H} L300 {H}Z" fill="{mtn}"/>')
+    if kind == 'snow' or (kind in ('clear', 'partly', 'cloudy') and day):
+        op = '.9' if kind == 'snow' else '.55'
+        p.append(f'<path d="M640 94 L655 88 L700 80 L742 92 L790 86 L812 94 L790 100 L760 96 L735 104 L700 94 L672 102Z" fill="#fff" opacity="{op}"/>')
     # far ridge, then the red cliffs with white sandstone tops, then a near butte line
     fpts, ftops = skyline(geo, 150, 18, (80, 200), (20, 50), (8, 22))
     p.append(poly(fpts, far, ' opacity=".9"'))
@@ -94,6 +106,18 @@ def scene(mode, kind):
     p.append(poly(mpts, mid))
     p.append(''.join(f'<path d="M{a:.0f} {y:.0f} L{b:.0f} {y:.0f} L{b-3:.0f} {y+9:.0f} L{a+3:.0f} {y+9:.0f}Z" fill="{cap}" opacity="{.95 if kind == "snow" else .8}"/>' for a, b, y in mtops))
     p.append('<g stroke="#000" stroke-opacity=".12" stroke-width="1.4">' + ''.join(f'<path d="M0 {y} L{W} {y-14}"/>' for y in (232, 246, 262)) + '</g>')
+    # tall butte left of the house: talus slopes, sheer walls, white cap, cross-bedded bands
+    butte = mix(mid, near, .25)
+    p.append(f'<path d="M420 236 L446 196 L462 172 L470 140 L478 128 L556 124 L566 136 L572 168 L590 194 L626 236Z" fill="{butte}"/>')
+    p.append(f'<path d="M478 128 L556 124 L560 136 L474 140Z" fill="{cap}" opacity=".85"/>')
+    p.append(f'<g fill="none" stroke="{cap}" stroke-opacity=".22" stroke-width="1.6"><path d="M472 152 Q510 146 566 150"/><path d="M468 164 Q520 156 570 162"/><path d="M466 176 Q500 170 574 176"/></g>')
+    p.append('<g stroke="#000" stroke-opacity=".18" stroke-width="1.2"><path d="M500 142 L494 196"/><path d="M536 140 L540 190"/></g>')
+    # rounded white sandstone dome (Snow Canyon look) right of the house
+    dome = mix(cap, mid, .3 if day else .45)
+    p.append(f'<path d="M820 262 C830 222 860 196 896 192 C930 190 954 214 972 262Z" fill="{dome}"/>')
+    p.append(f'<g fill="none" stroke="{mid}" stroke-opacity=".35" stroke-width="1.3"><path d="M842 236 Q890 214 950 232"/><path d="M834 248 Q886 226 962 246"/><path d="M866 210 Q898 200 930 210"/></g>')
+    # small red spire between them
+    p.append(f'<path d="M640 238 L646 206 L650 190 L656 186 L660 200 L664 238Z" fill="{butte}"/>')
     npts, _ = skyline(geo, 272, 14, (60, 160), (30, 70), (6, 18))
     p.append(poly(npts, near))
     p.append(f'<rect x="0" y="322" width="{W}" height="{H-322}" fill="{ground}"/>')
